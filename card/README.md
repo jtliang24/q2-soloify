@@ -4,7 +4,7 @@ The [guided setup](../README.md#guided-setup) pairs the device by code, or expor
 for its card. The matching maintainer card ZIP includes the MIPS relay, `run`, `aplay.sh`,
 `q2app` and release version metadata. A device gets `remote` by pairing or from setup's export;
 releases contain no credentials or user settings. Upstream Q2 Pod (1.9.1 or later) on the Q2
-installs the ZIP from its App Store ([README](../README.md#install-from-the-app-store)). The M1 Plus's firmware must include Q2-Pod's **Streaming → Soloify** row from the `step5-soloify` integration,
+installs the ZIP from its App Store ([device guide](../docs/device.md#install-from-the-app-store)). The M1 Plus's firmware must include Q2-Pod's **Streaming → Soloify** row from the `step5-soloify` integration,
 with protocol v2; firmware installation is separate. Existing installations can export only
 `remote`. The manual [M1 runbook](../docs/step4-runbook.md) remains available for development.
 

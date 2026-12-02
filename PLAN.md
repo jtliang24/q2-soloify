@@ -133,7 +133,7 @@ Test and commit after each item. One device flash with a checklist at the end: s
 7. **Cross-platform runs:** NixOS native and Podman, macOS Docker, Windows x86 and ARM Docker, each playing to the M1 for 10 min with skip, seek and pause.
 8. **Device pass on the M1** (one dev flash): the Apps row installs, updates and removes; the Streaming row; the full Spotify-page checklist with the Soloify backend; switching Spotify ⇄ Soloify; hidden rows; Bluetooth not applicable (Wi-Fi). Restore settings, then plan any fixes separately.
 9. **Upstream PR** (Q2): the seams without guards, plus `caps`, offered to DiamondBond/q2-pod. A Q2 device check if one is available.
-10. **Later:** the Android spike; a Pi deployment. The LAN pairing code (relay broadcast, code shown through the page's error message, confirmed on the server) is done: see [docs/wire.md](docs/wire.md#pairing-pair-version-1) and the README's [pairing by code](README.md#pairing-the-device-by-code).
+10. **Later:** the Android spike; a Pi deployment. The LAN pairing code (relay broadcast, code shown through the page's error message, confirmed on the server) is done: see [docs/wire.md](docs/wire.md#pairing-pair-version-1) and the setup guide's [pairing by code](docs/setup.md#pairing-the-device).
 
 ## Verification (end to end)
 

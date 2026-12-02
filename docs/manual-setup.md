@@ -20,7 +20,7 @@ Pick the route for your computer:
 
 | Computer | Route |
 | --- | --- |
-| Linux (any distribution) | [native](#linux-native), or the [container](../README.md#manual-container-development-docker-or-podman) if you'd rather not install the dependencies |
+| Linux (any distribution) | [native](#linux-native), or the [container](#manual-container-development-docker-or-podman) if you'd rather not install the dependencies |
 | macOS, Windows | the [container](#macos-and-windows-docker-desktop): their Soloist plays only to the system's default output |
 | NixOS, or Linux with Nix | [`nix develop`](#nix) |
 
@@ -201,3 +201,18 @@ Soloify Delay (Auto, 1, 2, 4 or 8 s) and Soloify Quality (96, 128 or 160 kbit/s)
 | The relay connects, then drops at once | the token or `sha256=` pin doesn't match this bridge's `data/`; remake `remote` |
 | Menus load but nothing plays | Soloist isn't logged in, or its build has expired (it exits with code 10): re-pair, or check the bridge log |
 | Playback works but browsing says to log in | run `soloify login` on the server |
+
+## Manual container development (Docker or Podman)
+
+For macOS and Windows, whose Soloist plays only to the system's default output (see [macOS and Windows (Docker Desktop)](#macos-and-windows-docker-desktop) above), and for Linux hosts that prefer it. The image runs Spotify's Linux build (fetched into the data volume at start) into a private PulseAudio null sink, `q2_soloify`; nothing reaches the host's audio. The key goes in as the compose secret `soloist_api_key`, read from `./soloist_api.key`.
+
+```sh
+docker compose up -d                                      # the bridge (soloify serve), port 7443
+docker compose -f compose.yaml -f compose.linux.yaml up -d  # Linux: host network, for pairing
+docker compose -f compose.yaml -f compose.dev.yaml up -d    # dev: ./ mounted at /import, kept idle
+docker compose -f compose.yaml -f compose.dev.yaml exec -u soloify soloify sh
+```
+
+`podman compose` takes the same files. The dev override installs the repo's `soloist_release_<arch>.tar.gz` instead of downloading, and runs `sleep infinity` instead of the bridge, so Soloist or `soloify serve` can be run by hand through `exec`. Shells go in as `-u soloify`: the entrypoint starts as root only to hand the secret and the volume to that user. `hadolint container/Containerfile` lints the image.
+
+Pairing needs the phone's Spotify app on Soloist's LAN, but only once: a paired container plays on the default network, controlled through Spotify's cloud. Under Docker Desktop on macOS and Windows, pair a native Soloist and copy its state into the container as described in [macOS and Windows (Docker Desktop)](#macos-and-windows-docker-desktop). The first pairing may need a fallback; [docs/step0-runbook.md](step0-runbook.md) tries them, and [docs/spikes.md](spikes.md) has the results.
