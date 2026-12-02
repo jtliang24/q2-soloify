@@ -52,8 +52,9 @@ puts the relay in `.spotify`.
   `backup/` stay. A Soloify **Remove** deletes the whole `.soloify`, `backup/` included,
   but not `.spotify`, where the relay keeps working. **Restore Spotify before you Remove
   Soloify**, or install Spotify from the App Store afterwards.
-- Spotify's own **Remove** deletes `.spotify`, `remote` and the relay with it. **Erase
-  Spotify Data** is safe: it deletes only the cache and the logs.
+- Spotify's own **Remove** deletes the files Spotify's release installed, the relay among
+  them (it sits at `librespot`); `.spotify/cache`, `remote`, `.delay` and `.quality` stay.
+  **Erase Spotify Data** is safe: it deletes only the cache and the logs.
 
 ## M1 Plus
 
@@ -110,7 +111,8 @@ until you put it back.
 While it's installed:
 
 - **Don't press Update or Remove on Spotify in the App Store.** Update writes the real
-  librespot over the relay; Remove deletes `.spotify` but its cache, `remote` with it.
+  librespot over the relay; Remove deletes the files Spotify installed, the relay among them,
+  leaving the cache and `remote`.
   Erase Spotify Data is safe: it deletes only the cache and the logs.
 - The row, the page and its messages still say Spotify. The Spotify Cache setting
   doesn't apply, and Sign Out answers that it's done on the server. With no
