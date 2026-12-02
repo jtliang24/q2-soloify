@@ -13,7 +13,7 @@ Firmware installation is separate; the [guided setup](setup.md) wizard does not 
 ## Install from the App Store
 
 For a Q2 on **upstream Q2 Pod 1.9.1 or later**, where the App Store reads custom sources.
-It needs a release newer than `v0.0.1` published as the repository's Latest release
+It needs the repository's Latest release to be `v0.0.2` or newer
 ([docs/releasing.md](releasing.md#latest-and-prerelease)), because the App Store
 installs only that. Set up the bridge first ([guided setup](../README.md#guided-setup)).
 

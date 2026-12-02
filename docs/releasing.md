@@ -61,9 +61,8 @@ reaches the App Store (`releases/latest` skips the others).
   previous Latest and new installs get it too.
 - A release becomes Latest only after the App Store device pass (install, pair, swap, update,
   remove on a Q2) has passed on it. An unchanged prerelease can be promoted without rebuilding.
-- Current state: `v0.0.1` is Latest. It predates `q2app`, so the App Store would install it but
-  upstream would not list it. `v0.0.2` is the first release with the contract above and should
-  be published as a prerelease until the device pass.
+- Current state: `v0.0.2`, the first release with the contract above, passed the device pass
+  and was promoted from prerelease to Latest without rebuilding. `v0.0.1` predates `q2app`.
 
 ### Public container access
 
