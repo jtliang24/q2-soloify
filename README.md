@@ -102,3 +102,12 @@ computer fetches its own build using its own API key.
 | `compose*.yaml` | Docker/Podman Compose files (default, Linux host networking, dev) |
 | `flake.nix` | Optional Nix dev shell and `soloist` launcher |
 | `docs/` | Setup, device, protocol, development, release, and verification docs |
+
+## Alternative
+
+Snapify by js-surya is an alternative Spotify card app for the Shanling Q2 running
+Q2 Pod 2.0.2 or later. It supports private remote listening over Tailscale. Its
+lossless audio path uses Encore and Snapcast to preserve Soloist's 16- and 24-bit
+samples at 44.1 kHz in a 32-bit PCM stream.
+
+[Snapify on GitHub](https://github.com/js-surya/q2-snapify) ·
