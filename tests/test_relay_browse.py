@@ -8,6 +8,7 @@ from pathlib import Path
 from relay_rig import Bridge, Relay, until
 from soloify import browse as protocol
 from soloify import wire
+from test_browse import browser as browser
 from test_browse import decode, request
 from test_contract import browse, controls, state
 from test_contract import contract as contract
@@ -146,12 +147,28 @@ async def test_source_browser_maps_paged_tracks_and_hold_to_enqueue(contract):
 
 
 @pytest.mark.parametrize("contract", ["card"], indirect=True)
-async def test_source_play_reply_waits_for_audio_and_preserves_warning(contract):
+async def test_source_queue_action_keeps_bridge_position_before_uri(contract):
+    _, peer, base = contract
+    skip = asyncio.create_task(browse(base, request("skip", "spotify:track:T||3")))
+    frame = (await requests(peer, 1))[0]
+    assert frame[4:] == request("skip", "3", "spotify:track:T")
+    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response("7", "error", "Queue changed"))
+    assert decode(await skip)[0][1:3] == ["error", "Queue changed"]
+
+
+@pytest.mark.parametrize("contract", ["card"], indirect=True)
+async def test_source_play_reply_waits_for_audio_and_preserves_warning(contract, browser):
     _, peer, base = contract
     play = asyncio.create_task(browse(base, request("play", "spotify:track:T|spotify:album:A|2")))
     frame = (await requests(peer, 1))[0]
-    assert frame[4:] == request("play", "spotify:track:T", "spotify:album:A", "2")
-    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response("7"))
+    assert frame[4:] == request("play", "spotify:album:A", "2", "spotify:track:T")
+    (browser.data / "soloist-state").mkdir()
+    (browser.data / "soloist-state/.device_id").write_text("test-device")
+    browser.api.replies.extend([{"devices": [{"id": "test-device"}]}, {}])
+    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + await browser.handle(frame[4:]))
+    assert browser.api.calls[-1][2]["json"] == {
+        "context_uri": "spotify:album:A", "offset": {"position": 2},
+    }
     await asyncio.sleep(0.1)
     assert not play.done()
     await peer.packets(40)

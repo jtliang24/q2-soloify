@@ -121,8 +121,8 @@ int card_forward(const char *id, const char *op, const char *args, char *out, in
         *position = 0;
         position += width;
         if (!strcmp(op, "skip"))
-            return snprintf(out, cap, HEADER "%s\tskip\t%s\t%s\n", id, track, position);
-        return snprintf(out, cap, HEADER "%s\tplay\t%s\t%s\t%s\n", id, track, context, position);
+            return snprintf(out, cap, HEADER "%s\tskip\t%s\t%s\n", id, position, track);
+        return snprintf(out, cap, HEADER "%s\tplay\t%s\t%s\t%s\n", id, context, position, track);
     }
     return snprintf(out, cap, HEADER "%s\t%s%s%s\n", id, op, *args ? "\t" : "", args);
 }
