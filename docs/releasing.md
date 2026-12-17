@@ -10,7 +10,7 @@ nix develop
 python relay/build.py --rootfs ../q2-pod/build-m1/stock.squashfs
 python tools/release.py --write-bootstrap
 python -m build --wheel --no-isolation --outdir build/wheel
-python tools/release.py --wheel build/wheel/soloify-0.0.2-py3-none-any.whl --relay build/relay/q2-soloify
+python tools/release.py --wheel build/wheel/soloify-0.0.3-py3-none-any.whl --relay build/relay/q2-soloify
 ```
 
 Versions in `pyproject.toml`, `soloify/__init__.py`, `setup_bootstrap.py`, card VERSION,
@@ -36,14 +36,14 @@ by GitHub are separate from release assets.
 
 ### Card ZIP contract (upstream Q2 Pod's App Store)
 
-A Q2 on upstream Q2 Pod 1.9.1 or later installs Soloify from a `.q2/custom-sources.list`
+Q2 Pod 2.0.2 or later on a Q2 and 2.0.3-m1.1 or later on an M1 Plus install Soloify from a `.q2/custom-sources.list`
 line, `jtliang24/q2-soloify Soloify`. Its App Store takes the **first asset ending in
 `.zip`** of the latest release and unpacks only entries under `.soloify/`. So:
 
 - The release has exactly one `.zip` asset, the card ZIP; every entry is a regular file under
   `.soloify/` (no links, `._*` or `__MACOSX`).
 - `.soloify/q2-soloify` and `.soloify/q2app` are present; without `q2app` the firmware does not
-  list the app. `q2app` is `name=Soloify` and `row=library`.
+  list the app. `q2app` declares `name=Soloify`, `row=streaming`, `source=1` and `seek=1`.
 - `remote`, `.delay`, `.quality` and `backup/` are never in the ZIP: an App Store Update
   replaces only the ZIP's files, so these survive it. (Remove deletes the whole `.soloify`.)
 - Tags stay plain `vX.Y.Z`: URL-safe and short. The App Store compares the redirect's tag from
@@ -59,10 +59,8 @@ reaches the App Store (`releases/latest` skips the others).
 
 - Walkthrough releases stay prereleases, so Q2s that already installed Soloify keep the
   previous Latest and new installs get it too.
-- A release becomes Latest only after the App Store device pass (install, pair, swap, update,
-  remove on a Q2) has passed on it. An unchanged prerelease can be promoted without rebuilding.
-- Current state: `v0.0.2`, the first release with the contract above, passed the device pass
-  and was promoted from prerelease to Latest without rebuilding. `v0.0.1` predates `q2app`.
+- A release becomes Latest only after the App Store device pass (install, pair, update and remove) has passed on both players and the companion firmware is available. An unchanged prerelease can be promoted without rebuilding.
+- Keep `v0.0.2` tagged for the legacy firmware. Stage `v0.0.3` as a prerelease.
 
 ### Public container access
 
@@ -86,7 +84,7 @@ See [GitHub's package visibility instructions](https://docs.github.com/en/packag
 ### First walkthrough release
 
 Label the release notes **Testing release: fresh-user walkthroughs pending**, name
-the required Soloify-enabled protocol-v2 firmware, and list the known M1 scrub issue.
+the minimum firmware for each device from the [device guide](device.md).
 Testers download `soloify-setup.py` directly from this prerelease; the launcher fetches
 its version-matched artifacts by tag, so it does not require a latest release.
 Use the wizard's full card export and copy `.soloify` to the card for this pass.

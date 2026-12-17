@@ -57,9 +57,9 @@ firmware):
 
 | Device / firmware | How to install |
 | --- | --- |
-- **Q2 on upstream Q2 Pod 1.9.1 or later:** [install from the App Store](docs/device.md#install-from-the-app-store).
-- **M1 Plus with the `step5-soloify` firmware:** [its own Soloify row](docs/device.md#m1-plus).
-- **Any other Q2 Pod release:** [in place of Spotify's librespot](docs/device.md#in-place-of-spotifys-librespot).
+Install the same card ZIP on a **Q2 with Q2 Pod 2.0.2 or later** or an **M1 Plus with
+Q2 Pod 2.0.3-m1.1 or later**. Follow the device guide for the [prerelease ZIP, App Store
+catalogue, migration and legacy rollback](docs/device.md).
 
 See [docs/device.md](docs/device.md) for full instructions and [card/README.md](card/README.md)
 for the card file details.
@@ -83,7 +83,7 @@ computer fetches its own build using its own API key.
 ## Documentation
 
 - [Setup & operations](docs/setup.md) — prerequisites, OS pairing notes, device pairing by code, away listening, diagnostics, and troubleshooting
-- [Device setup](docs/device.md) — App Store install, M1 Plus setup, and manual `.spotify/` replacement
+- [Device setup](docs/device.md) — Shared card setup, settings, and legacy rollback
 - [Manual setup](docs/manual-setup.md) — running natively, with Nix, or manually with Docker/Podman from a checkout
 - [Development notes](docs/development.md) — building, testing, linting, and running from a checkout
 - [Wire protocol](docs/wire.md) and [Design plan](PLAN.md) — architecture and protocol v2 specification

@@ -83,35 +83,18 @@ copied by hand. To pair outside the wizard, for instance another device later:
    ```
 
    (Replace `~/.soloify-bridge` with your `--root` if customized.)
-2. On a Q2 (upstream Q2 Pod 1.9.1+), open **Library → Apps → Soloify → Pair with server**.
-   The device finds the bridge by a UDP broadcast on port 7444 and shows a six-digit code,
-   such as `123 456`.
-3. Type the code on the computer. A match proves the device reached this bridge, and the
-   bridge sends its `remote` lines through that connection.
+2. On either player, open **Streaming → Soloify → Account**. Soloify finds the bridge
+   by a UDP broadcast on port 7444 and shows a six-digit code, such as `123 456`.
+3. Type the code on the computer, then choose **Retry** on the player. The bridge sends
+   its `remote` lines when the code matches.
 
-The wizard and `soloify pair-device` on the host answer the broadcast. A bridge in a
-container can't hear it, so with the Docker command above the Q2 doesn't find it: enter
-the computer's LAN address in the Q2's **Server address** row, or rerun setup, which
-answers for it. The same applies on guest Wi-Fi or with client isolation. Windows may
-show a Windows Firewall prompt for Python the first time: allow it on private networks, or
-the device won't find the computer. **Pairing is LAN-only**: the bridge accepts it only from
-private (LAN) addresses, only while `pair-device` waits, and five times a minute at most.
+Run the wizard or `soloify pair-device` on the host when a container cannot receive the
+broadcast. You can also export and copy `remote` to `.soloify` on the card. Pairing
+requests are accepted only from the LAN while `pair-device` waits. To pair again,
+stop Soloify and remove its `remote` file or provision a replacement in the wizard.
 
-The paired device gets the LAN address and, when setup's away step is done, the WAN
-address too, with one token and certificate pin. Without a WAN address `pair-device` ends
-with "Paired for home only"; run [away listening](#away-listening), then pair again to
-listen away. With a raw IP address as the WAN address it warns that the address changes
-when your ISP changes it, so prefer a DDNS name. After pairing at home, the Q2's Soloify
-app shows *Away: not yet verified* until the first connection through the WAN address
-works, then *verified* with a date. It reads *not reached* after three WAN failures in a
-row, and then the address in setup needs fixing before pairing again.
-
-**On the M1 Plus** (and when using the [manual Spotify slot](device.md#in-place-of-spotifys-librespot))
-there is no Soloify app, but a relay with no `remote` pairs by itself: its Soloify (or
-Spotify) page shows the code as its error message, `"Pair: enter 123 456 on your Soloify
-server"`. Run `soloify pair-device`, type the code, and press Retry. It has no address row,
-so the computer must answer the broadcast (the wizard or a native `pair-device`); otherwise
-export files and copy `remote` to the card. To pair again, delete `remote`.
+The paired device gets the LAN address and, when [away listening](#away-listening)
+is configured, the WAN address. Run setup again and pair again if the address changes.
 
 Pairing reuses the bridge's token, so every device paired earlier keeps working;
 `soloify remote --rotate` replaces it, which revokes them all. Declining or failing
