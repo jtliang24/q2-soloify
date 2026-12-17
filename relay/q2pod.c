@@ -1,4 +1,4 @@
-/* librespot's device contract. Firmware takes the DAC on playing, and treats any other state
+/* Q2 Pod's source device contract. Firmware takes the DAC on playing, and treats any other state
  * as proof that the sink has released it. Metadata waits on the audio packet clock, including
  * through a pause/refill. SOLOIFY_Q2POD isolates the paths for host and QEMU tests. */
 #include "relay.h"
@@ -7,8 +7,8 @@
 #define COVERS 4
 #define CLIENTS 4
 static int enabled, control = -1, browser = -1, lockfd = -1, online, configured;
-static int managing; /* --manage: the page is the manager's (manage.c), not the bridge's */
-static uint64_t last_request; /* the last browse connection accepted, for --manage's idle end */
+static int card;
+static unsigned playback_started;
 static char base[96], current[TEXT] = "state=none\n", upstream[TEXT] = "state=none\n";
 static char prime[TEXT]; /* position of the first audio after connect or a reset */
 static uint64_t stamped;
@@ -24,11 +24,12 @@ static struct { char text[TEXT]; uint64_t sample; } states[STATES];
 static unsigned first, count;
 static struct { char id[64]; unsigned char *data; int size; } covers[COVERS];
 static unsigned next_cover;
-static struct { int fd, n, sent, out, bad, waiting; unsigned correlation;
+static struct { int fd, n, sent, out, bad, waiting, start, stop; unsigned correlation, playback;
+    char op[24];
     uint64_t end; char id[11], buf[8193], reply[65537]; } clients[CLIENTS];
 static unsigned next_request;
 static void local_reply(int i, const char *status, const char *message) {
-    clients[i].waiting = 0;
+    clients[i].waiting = clients[i].start = 0;
     clients[i].out = snprintf(clients[i].reply, sizeof clients[i].reply,
         "Q2SPOT/1\n%s\t%s\t%s\t\n", *clients[i].id ? clients[i].id : "0", status, message);
 }
@@ -226,6 +227,7 @@ void q2pod_capture(void) {
     if (q2pod_ready()) fresh_wait = 0;
 }
 void q2pod_started(void) {
+    if (enabled) ++playback_started;
     /* A player restarted within the restore still presents its lead-in. */
     if (enabled && !held && !resetting) lead_in |= pause_active, pause_active = 0;
     if (enabled && *prime && !held && !resetting) {
@@ -268,33 +270,20 @@ static int open_base(const char *fallback) {
     }
     fcntl(lockfd, F_SETFD, FD_CLOEXEC);
     enabled = 1;
-    last_request = now_ms();
     for (int i = 0; i < CLIENTS; ++i) clients[i].fd = -1;
-    if (!managing) control = bind_socket(".sock", SOCK_DGRAM);
+    control = bind_socket(".sock", SOCK_DGRAM);
     browser = bind_socket(".browse.sock", SOCK_STREAM);
-    if ((!managing && control < 0) || browser < 0 || listen(browser, CLIENTS) < 0) {
+    if (control < 0 || browser < 0 || listen(browser, CLIENTS) < 0) {
         say("q2pod: can't bind the local sockets");
         quitting = 1;
     }
     return 1;
 }
 void q2pod_start(void) {
-    if (!open_base("/tmp/q2-librespot")) return;
+    card = getenv("SOLOIFY_CARD") != NULL;
+    if (!open_base("/tmp/q2-soloify")) return;
     publish("", "none", 0);
     say("q2pod: state and controls ready at %s", base);
-}
-/* --manage: only the page, its requests answered by manage_reply. */
-int q2pod_serve(const char *fallback) {
-    managing = 1;
-    if (!open_base(fallback)) return 0;
-    say("q2pod: manager page ready at %s", base);
-    return 1;
-}
-uint64_t q2pod_last_request(void) { return last_request; }
-int q2pod_clients(void) {
-    int n = 0;
-    for (int i = 0; i < CLIENTS; ++i) n += clients[i].fd >= 0;
-    return n;
 }
 void q2pod_config(int valid) { configured = valid; }
 void q2pod_link(int up) {
@@ -302,7 +291,7 @@ void q2pod_link(int up) {
     commands = resetting = 0;
 
     if (!up) for (int i = 0; i < CLIENTS; ++i)
-        if (clients[i].fd >= 0 && clients[i].waiting)
+        if (clients[i].fd >= 0 && (clients[i].waiting || clients[i].start))
             local_reply(i, "offline", "Bridge disconnected; Retry to reconnect");
     if (enabled && up && held) {
         unsigned char request[TEXT + 4];
@@ -383,15 +372,28 @@ void q2pod_frame(int type, const unsigned char *p, int n) {
                 local_reply(i, "error", "Malformed bridge response");
                 return;
             }
-            memcpy(clients[i].reply, p + 4, n - 4);
-            clients[i].out = n - 4;
             clients[i].waiting = 0;
+            if (!card) {
+                memcpy(clients[i].reply, p + 4, n - 4);
+                clients[i].out = n - 4;
+            } else if ((!strcmp(clients[i].op, "play") || !strcmp(clients[i].op, "skip")) &&
+                       n - 4 == h + 5 && !memcmp(p + 4 + h, "ok\t\t\n", 5)) {
+                clients[i].start = 1;
+            } else {
+                clients[i].out = card_response(clients[i].op, (const char *)p + 4, n - 4,
+                                               clients[i].reply, sizeof clients[i].reply);
+                if (!clients[i].out) local_reply(i, "error", "Malformed bridge response");
+            }
             return;
         }
     } else if (type == 'B' && n == 4) {
         /* The bridge has finished read-only preparation. A client may already have
          * timed out: the mutation still needs its boundary, independently of its slot. */
-        say("reset begin browse=%u", be32(p));
+        unsigned correlation = be32(p);
+        for (int i = 0; i < CLIENTS; ++i)
+            if (clients[i].waiting && clients[i].correlation == correlation)
+                clients[i].playback = playback_started;
+        say("reset begin browse=%u", correlation);
         held = fresh_wait = 0;
         restore_ok = 1;
         clear_pause_error();
@@ -505,9 +507,18 @@ static void reply(int i) {
         ++end;
     }
     if (end == start) goto bad;
-    if (managing) {
-        clients[i].out = manage_reply(clients[i].id, buf, n, clients[i].reply, sizeof clients[i].reply);
-        return;
+    if (card) {
+        if (end - start >= (int)sizeof clients[i].op) goto bad;
+        memcpy(clients[i].op, buf + start, end - start);
+        clients[i].op[end - start] = 0;
+        buf[n - 1] = 0;
+        const char *args = end < n - 1 ? buf + end + 1 : "";
+        clients[i].out = card_request(clients[i].id, clients[i].op, args,
+                                      clients[i].reply, sizeof clients[i].reply);
+        if (clients[i].out) {
+            clients[i].stop = !strcmp(clients[i].op, "stop");
+            return;
+        }
     }
     retry_remote = 1;
     if (!configured) {
@@ -527,7 +538,12 @@ static void reply(int i) {
         unsigned char payload[8196];
         clients[i].correlation = ++next_request;
         put_be32(payload, clients[i].correlation);
-        memcpy(payload + 4, buf, n);
+        if (card) {
+            n = card_forward(clients[i].id, clients[i].op, end < n - 1 ? buf + end + 1 : "",
+                             (char *)payload + 4, sizeof payload - 4);
+            if (n <= 0 || n >= (int)sizeof payload - 4) goto bad;
+        } else memcpy(payload + 4, buf, n);
+        clients[i].playback = playback_started;
         if (relay_send('q', payload, n+4)) local_reply(i, "offline", "Bridge disconnected");
         else clients[i].waiting = 1;
     }
@@ -541,19 +557,26 @@ static void browse(void) {
         if (clients[i].fd < 0) {
             if ((r = accept(browser, NULL, NULL)) < 0) continue;
             clients[i].fd = r;
-            last_request = now_ms();
-            clients[i].n = clients[i].out = clients[i].sent = clients[i].bad = clients[i].waiting = 0;
+                    clients[i].n = clients[i].out = clients[i].sent = clients[i].bad = clients[i].waiting = 0;
+            clients[i].start = clients[i].stop = 0;
             clients[i].id[0] = 0;
             clients[i].buf[0] = 0;
             clients[i].end = now_ms() + 11000;
             fcntl(r, F_SETFD, FD_CLOEXEC);
             fcntl(r, F_SETFL, fcntl(r, F_GETFL) | O_NONBLOCK);
         }
+        if (clients[i].start && playback_started != clients[i].playback &&
+            is(current, "playing") && sink_player())
+            local_reply(i, "ok", "nowplaying");
+        if (clients[i].start && now_ms() >= clients[i].end) {
+            local_reply(i, "error", "Playback did not start");
+            clients[i].end = now_ms() + 500;
+        }
         if (clients[i].waiting && now_ms() >= clients[i].end) {
             local_reply(i, "offline", "Browse timed out; Retry");
             clients[i].end = now_ms() + 500;
         }
-        if (!clients[i].out && !clients[i].waiting) {
+        if (!clients[i].out && !clients[i].waiting && !clients[i].start) {
             int n = clients[i].n;
             char discard[1024];
             r = read(clients[i].fd, n == 8192 ? discard : clients[i].buf + n,
@@ -572,6 +595,7 @@ static void browse(void) {
             else if (r < 0 && relay_errno != EAGAIN && relay_errno != EINTR) clients[i].end = 0;
         }
         if ((clients[i].out && clients[i].sent == clients[i].out) || now_ms() >= clients[i].end) {
+            if (clients[i].stop) quitting = 1;
             close(clients[i].fd);
             clients[i].fd = -1;
         }
@@ -581,10 +605,6 @@ void q2pod_tick(void) {
     char buf[64];
     int n;
     if (!enabled) return;
-    if (managing) {
-        browse();
-        return;
-    }
     while ((n = read(control, buf, sizeof buf - 1)) > 0) {
         buf[n] = 0;
         int valid = n == 1 && strchr("pPsnb", buf[0]) != NULL;
@@ -627,7 +647,7 @@ void q2pod_tick(void) {
 }
 void q2pod_stop(void) {
     if (!enabled) return;
-    if (!managing) audio_enable(0);
+    audio_enable(0);
     const char *suffixes[] = {".sock", ".browse.sock", ".state", ".state.jpg", ".pause-error"};
     char file[128];
     for (unsigned i = 0; i < sizeof suffixes / sizeof *suffixes; ++i) {

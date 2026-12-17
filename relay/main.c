@@ -4,7 +4,7 @@
  * REMOTE (the firmware's Delay setting, in ms), else the endpoint's buffer=, else 1 s on the LAN
  * and 4 s beyond it. .quality (96, 128 or 160) asks the bridge for that bitrate. -q enables the
  * device contract. Without a remote it pairs by code (pair.c), the page showing the code, and dials
- * what that wrote. q2-soloify [-v] --manage serves the Soloify app's page instead (manage.c). */
+ * what that wrote. The card launcher enables the source browser. */
 #include "relay.h"
 
 #define HELLO_MS 5000
@@ -137,18 +137,6 @@ int relay_ping(const struct endpoint *ep) {
     return r;
 }
 
-/* Where a pairing also writes remote: .soloify beside the Spotify slot the relay runs in, so the
- * Soloify app sees it */
-static const char *pair_also(const char *path) {
-    static char cwd[256];
-    int n, fd;
-    if (strcmp(path, "remote") || !getcwd(cwd, sizeof cwd)) return NULL;
-    n = strlen(cwd);
-    if (n < 9 || strcmp(cwd + n - 9, "/.spotify") || (fd = open("../.soloify", 0)) < 0) return NULL;
-    close(fd);
-    return "../.soloify";
-}
-
 static void stats(const struct endpoint *ep, unsigned received) {
     char buf[384];
     int n = audio_stats(buf, sizeof buf);
@@ -232,16 +220,15 @@ static void session(const struct endpoint *ep, int target, int quality) {
 int main(int argc, char **argv) {
     const char *path = "remote";
     struct endpoint eps[MAX_ENDPOINTS];
-    int target_opt = 0, backoff = 1000, q2pod = 0, manage = 0;
+    int target_opt = 0, backoff = 1000, q2pod = 0;
     started = now_ms();
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "-v")) verbose = 1;
         else if (!strcmp(argv[i], "-q")) q2pod = 1;
-        else if (!strcmp(argv[i], "--manage")) manage = 1;
         else if (!strcmp(argv[i], "-b") && i + 1 < argc) target_opt = strtol(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "-r") && i + 1 < argc) path = argv[++i];
         else {
-            say("usage: q2-soloify [-v] [-q] [-b MS] [-r REMOTE] | [-v] --manage");
+            say("usage: q2-soloify [-v] [-q] [-b MS] [-r REMOTE]");
             return 2;
         }
     }
@@ -253,9 +240,13 @@ int main(int argc, char **argv) {
         prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0);
         if (getppid() != strtol(parent, NULL, 10)) quitting = 1;
     }
-    if (manage) return manage_main();
     if (target_opt && (target_opt < 200 || target_opt > 20000)) return 2;
     if (q2pod) q2pod_start();
+    if (!quitting && getenv("SOLOIFY_CARD") && !card_migrate()) {
+        say("Could not import legacy settings; retrying");
+        q2pod_stop();
+        return 1;
+    }
     for (; !quitting;) {
         int n = remote_load(path, eps, MAX_ENDPOINTS), up = 0;
         retry_remote = 0;
@@ -265,7 +256,7 @@ int main(int argc, char **argv) {
             say("no endpoint in %s: pairing", path);
             pair.wanted = 0;
             pair.watch = path;
-            pair_run(path, pair_also(path), NULL, NULL);
+            pair_run(path, NULL, NULL, NULL);
             continue;
         }
         if (n <= 0) say("no endpoint in %s: pair on the page's Retry, or copy remote (see the Soloify guide)", path);
@@ -278,7 +269,7 @@ int main(int argc, char **argv) {
             }
             up = 1;
             away_round(path, eps, n, i);
-            /* Read for every connection, so a setting the firmware changed applies at the next one */
+            /* Read for every connection, so a setting changed on the card applies at the next one */
             int delay = remote_setting(path, ".delay"), quality = remote_setting(path, ".quality");
             if (delay < 200 || delay > 20000) delay = 0;
             if (quality != 96 && quality != 128 && quality != 160) quality = 0;

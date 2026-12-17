@@ -1,2 +1,4 @@
 name=Soloify
-row=library
+row=streaming
+source=1
+seek=1

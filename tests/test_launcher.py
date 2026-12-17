@@ -1,5 +1,5 @@
 """The card launcher: concurrent starts, pid ownership, backoff and clean restart, and its choice
-between the manager and the relay loop."""
+on the source-app host."""
 
 import asyncio
 import contextlib
@@ -10,18 +10,18 @@ import sys
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from relay_rig import ROOT, relay_binary, until
 from test_browse import decode, request
 from test_contract import browse
-from test_manage import make_card
-from test_manage import short as short  # noqa: F401 (a fixture)
 
 
-async def launch(folder, env):
+async def launch(folder, env, caps="source nowplaying", status=0):
+    caps_file = folder / "tmp" / "q2-addon.caps"
+    caps_file.parent.mkdir(exist_ok=True)
+    caps_file.write_text(caps)
+    env = {**env, "SOLOIFY_ROOT": str(folder)}
     proc = await asyncio.create_subprocess_exec("/bin/sh", str(folder / "run"), env=env)
-    assert await proc.wait() == 0
+    assert await proc.wait() == status
 
 
 async def stop_loop(base):
@@ -107,136 +107,46 @@ async def test_launcher_keeps_an_existing_backend(tmp_path):
             await original.wait()
 
 
-# card/run's choice
+async def test_launcher_requires_both_capabilities(tmp_path):
+    shutil.copy(ROOT / "card/run", tmp_path / "run")
+    base = tmp_path / "pid"
+    env = {**os.environ, "SOLOIFY_Q2POD": str(base)}
+    await launch(tmp_path, env, caps="source covers", status=1)
+    await launch(tmp_path, env, caps="nowplaying", status=1)
+    assert not base.exists()
 
 
-def device(root: Path, kind: str | None):
-    """A fake /sys and /proc for card/run: the Q2's 320 x 375 framebuffer, two pages, or the M1
-    Plus's 320 x 480 with its Goodix touchscreen; "other" a framebuffer neither has, None none."""
-    if kind is None:
-        return
-    fb = root / "sys/class/graphics/fb0"
-    fb.mkdir(parents=True)
-    size = {"q2": "320,750", "m1plus": "320,960"}.get(kind, "240,320")
-    (fb / "virtual_size").write_text(size + "\n")
-    (root / "proc/bus/input").mkdir(parents=True)
-    names = ["axp2101-pek", "md-gpio-keys"] + (["Goodix-CTP"] if kind == "m1plus" else [])
-    (root / "proc/bus/input/devices").write_text(
-        "".join(f'I: Bus=0019\nN: Name="{n}"\n\n' for n in names)
-    )
-
-
-async def launch_now(folder: Path, env: dict):
-    """run as the firmware calls it: it must return at once."""
-    loop = asyncio.get_running_loop()
-    started = loop.time()
-    proc = await asyncio.create_subprocess_exec("/bin/sh", str(folder / "run"), env=env)
-    assert await proc.wait() == 0
-    assert loop.time() - started < 1
-
-
-async def end(pidfile: Path):
-    if pidfile.exists():
-        with contextlib.suppress(ProcessLookupError, ValueError):
-            os.kill(int(pidfile.read_text()), signal.SIGTERM)
-        await until(lambda: not pidfile.exists())
-
-
-@pytest.fixture
-def launcher(tmp_path, short):
-    card = tmp_path / "card"
-    soloify = make_card(card, relay_binary())
-    env = {
-        **os.environ,
-        "SOLOIFY_ROOT": str(tmp_path / "dev"),
-        "SOLOIFY_MANAGE": str(short / "m"),
-        "SOLOIFY_RELAY_BASE": str(short / "r"),
-    }
-    env.pop("SOLOIFY_Q2POD", None)
-    return soloify, env, short / "m", short / "r"
-
-
-@pytest.mark.parametrize("kind", ["q2", "other", None])  # a device neither fits is taken for a Q2
-async def test_run_starts_the_manager_on_a_q2(tmp_path, launcher, kind):
-    soloify, env, manage, relay = launcher
-    device(tmp_path / "dev", kind)
-    try:
-        await launch_now(soloify, env)
-        await until(lambda: Path(f"{manage}.browse.sock").exists())
-        loop = int(manage.read_text())
-        head, rows = decode(await browse(manage, request("menu")))
-        assert head[1] == "ok" and rows[0][3] == "librespot"
-        assert (soloify / "q2app").exists()  # a Q2 keeps it
-        assert not relay.exists()
-        await launch_now(soloify, env)  # a second start keeps the running one
-        await asyncio.sleep(0.15)
-        assert int(manage.read_text()) == loop
-        # The page's stop op ends the manager and its loop
-        assert decode(await browse(manage, request("stop")))[0][1] == "ok"
-        await until(lambda: not manage.exists())
-        await until(lambda: not Path(f"{manage}.runlock").exists())
-        assert not Path(f"{manage}.browse.sock").exists()
-    finally:
-        await end(manage)
-
-
-async def test_run_manager_idle_end_and_term(tmp_path, launcher):
-    soloify, env, manage, _ = launcher
-    device(tmp_path / "dev", "q2")
-    env["SOLOIFY_IDLE_MS"] = "500"
-    try:
-        await launch_now(soloify, env)
-        await until(lambda: manage.exists())
-        await until(lambda: not manage.exists(), timeout=5)  # idle: the loop ends with it
-        assert not Path(f"{manage}.browse.sock").exists()
-        env["SOLOIFY_IDLE_MS"] = "60000"
-        await launch_now(soloify, env)
-        await until(lambda: Path(f"{manage}.browse.sock").exists())
-        loop = int(manage.read_text())
-        child = int(Path(f"/proc/{loop}/task/{loop}/children").read_text().split()[0])
-        os.kill(loop, signal.SIGTERM)
-        await until(lambda: not manage.exists())
-        await until(lambda: not Path(f"/proc/{child}").exists())
-        assert not Path(f"{manage}.browse.sock").exists()
-    finally:
-        await end(manage)
-
-
-async def test_run_keeps_the_relay_off_a_q2(tmp_path, launcher):
-    soloify, env, manage, relay = launcher
-    device(tmp_path / "dev", "m1plus")
-    try:
-        await launch_now(soloify, env)
-        await until(lambda: Path(f"{relay}.sock").exists())  # the relay's control socket: -q
-        assert not manage.exists()
-        # The M1 Plus's firmware would list q2app as a second Soloify row: run removes it there
-        assert not (soloify / "q2app").exists()
-    finally:
-        await end(relay)
-
-
-async def test_run_in_the_spotify_slot_is_the_relay_on_a_q2(tmp_path, launcher):
-    soloify, env, manage, relay = launcher
-    device(tmp_path / "dev", "q2")
-    slot = soloify.parent / ".spotify"
-    shutil.copy(soloify / "run", slot / "run")
-    shutil.copy(relay_binary(), slot / "librespot")
-    try:
-        await launch_now(slot, env)
-        await until(lambda: Path(f"{relay}.sock").exists())
-        assert not manage.exists()
-    finally:
-        await end(relay)
-
-
-async def test_run_override_keeps_the_relay_in_soloify(tmp_path, launcher):
-    soloify, env, manage, _ = launcher
-    device(tmp_path / "dev", "q2")
+async def test_card_configuration_preserves_legacy_delay_and_stops(tmp_path):
     with tempfile.TemporaryDirectory(prefix="sf-") as folder:
         base = Path(folder) / "q"
+        shutil.copy(ROOT / "card/run", tmp_path / "run")
+        shutil.copy(relay_binary(), tmp_path / "q2-soloify")
+        (tmp_path / ".delay").write_text("8000\n")
+        env = {**os.environ, "SOLOIFY_Q2POD": str(base)}
+
+        async def ask(op, *args):
+            return decode(await browse(base, request(op, *args)))
+
         try:
-            await launch_now(soloify, {**env, "SOLOIFY_Q2POD": str(base)})
-            await until(lambda: Path(f"{base}.sock").exists())
-            assert not manage.exists() and (soloify / "q2app").exists()
+            await launch(tmp_path, env)
+            await until(lambda: Path(f"{base}.browse.sock").exists())
+            _, rows = await ask("menu")
+            assert [row[2] for row in rows[:2]] == ["Account", "Configuration"]
+            _, rows = await ask("delay")
+            assert rows[-1][2:4] == ["8 s", "Selected"]
+            head, _ = await ask("setdelay", "8000")
+            assert head[1] == "bad"
+            head, _ = await ask("setdelay", "0")
+            assert head[1] == "ok" and "reopen" in head[2]
+            assert (tmp_path / ".delay").read_text() == "0\n"
+            _, rows = await ask("quality")
+            assert rows[0][2:4] == ["Bridge default", "Selected"]
+            assert (await ask("setquality", "128"))[0][1] == "ok"
+            assert (await ask("stop"))[0][1] == "ok"
+            await until(lambda: not base.exists())
+            await launch(tmp_path, env)
+            await until(lambda: Path(f"{base}.browse.sock").exists())
+            _, rows = await ask("configuration")
+            assert [row[3] for row in rows[:2]] == ["Automatic", "128 kbit/s"]
         finally:
-            await end(base)
+            await stop_loop(base)

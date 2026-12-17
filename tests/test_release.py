@@ -77,7 +77,7 @@ def test_card_zip_is_what_the_app_store_installs(tmp_path, wheel):
             mode = card.getinfo(name).external_attr >> 16
             assert stat.S_ISREG(mode), f"{name} is not a regular file"
             assert mode & 0o777 == (0o644 if name.endswith(("VERSION", "q2app")) else 0o755)
-        assert card.read(".soloify/q2app") == b"name=Soloify\nrow=library\n"
+        assert card.read(".soloify/q2app") == b"name=Soloify\nrow=streaming\nsource=1\nseek=1\n"
         assert card.read(".soloify/VERSION").decode() == __version__ + "\n"
 
 
@@ -118,7 +118,7 @@ def test_card_package_rejects_secret_and_version_mismatch():
                 "q2-soloify": mips_binary(),
                 "run": b"sh",
                 "aplay.sh": b"sh",
-                "q2app": b"name=Soloify\nrow=library\n",
+                "q2app": b"name=Soloify\nrow=streaming\nsource=1\nseek=1\n",
             }.items():
                 card.writestr(f".soloify/{name}", content)
             if extra:

@@ -84,23 +84,13 @@ void q2pod_capture(void); /* a fresh encoder begins after ordered control bounda
 int q2pod_wants(void);
 int q2pod_audio(void);
 int q2pod_ready(void);
-/* --manage's page (manage.c): only the browse socket, at SOLOIFY_Q2POD or fallback; 0 when another
- * process owns it */
-int q2pod_serve(const char *fallback);
-uint64_t q2pod_last_request(void); /* when the last browse connection came */
-int q2pod_clients(void);           /* browse connections still open */
+/* The source app's local browser and first-run migration. */
+int card_migrate(void);
+int card_write(const char *file, const void *data, int length);
+int card_request(const char *id, const char *op, const char *args, char *out, int cap);
+int card_forward(const char *id, const char *op, const char *args, char *out, int cap);
+int card_response(const char *op, const char *raw, int n, char *out, int cap);
 
-/* manage.c: q2-soloify --manage, the Soloify app's page on upstream Q2 Pod */
-int manage_main(void);
-/* The reply to one well-framed request (raw, n bytes, id already checked) in out: its length */
-int manage_reply(const char *id, const char *raw, int n, char *out, int cap);
-/* swap.c: the relay into the Spotify slot (../.spotify) and out again. swap_rows: which of the
- * manager's swap rows to show, given whether the slot runs our relay (ours) and an older copy of it
- * (older). swap_in and swap_out: 1 when done, 0 not; msg says what happened, for the page. */
-enum { SWAP_USE = 1, SWAP_UPDATE = 2, SWAP_REPAIR = 4, SWAP_RESTORE = 8 };
-int swap_rows(int ours, int older);
-int swap_in(char *msg, int cap);
-int swap_out(char *msg, int cap);
 /* main.c: dial ep and say hello, then hang up; 0 when the bridge answered ok */
 int relay_probe(const struct endpoint *ep);
 /* main.c: dial ep and say ping, which leaves a playing relay its session: 0 on pong, 1 when the

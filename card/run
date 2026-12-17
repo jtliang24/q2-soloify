@@ -1,43 +1,14 @@
 #!/bin/sh
 # Q2 Pod calls this synchronously; only the background loop owns the pid file.
 cd "$(dirname "$0")" || exit 1
-# The device, from the hardware, which no firmware changes: /dev/fb0 is 320 x 375 on the Q2 and
-# 320 x 480 on the M1 Plus (two pages each, so a virtual height of 750 or 960), and only the M1
-# Plus has the Goodix touchscreen. m1plus when either says so, else q2: a device neither fits is
-# taken for a Q2, upstream Q2 Pod's own. SOLOIFY_ROOT: tests.
-device() {
-    root=${SOLOIFY_ROOT:-}
-    if grep -q Goodix-CTP "$root/proc/bus/input/devices" 2>/dev/null; then echo m1plus; return; fi
-    size=
-    read -r size 2>/dev/null < "$root/sys/class/graphics/fb0/virtual_size"
-    h=${size#320,}
-    case $h in '' | *[!0-9]*) echo q2; return ;; esac
-    if [ "$h" -gt 0 ] && [ $((h % 480)) -eq 0 ]; then echo m1plus; else echo q2; fi
-}
-# Which loop. The relay, at the base Spotify's page reads, everywhere but in .soloify on a Q2: in
-# .spotify (the swap's copy), and in .soloify on the M1 Plus, whose firmware has its own Soloify row.
-# In .soloify on a Q2 the caller is upstream Q2 Pod's card-app host, so the Soloify app's page: the
-# manager, at a card app's base. For tests: SOLOIFY_Q2POD names the relay's base and keeps the relay
-# loop, SOLOIFY_RELAY_BASE only names it, and SOLOIFY_MANAGE names the manager's base.
-mode=relay
-base=${SOLOIFY_Q2POD:-${SOLOIFY_RELAY_BASE:-/tmp/q2-librespot}}
-if [ "${PWD##*/}" = .soloify ]; then
-    case $(device) in
-    m1plus)
-        # The M1 Plus's firmware lists any folder with a q2app as a card app: a second Soloify row,
-        # beside its own. The manager is the Q2's, so the file goes.
-        rm -f ./q2app
-        # The name a pairing gives the server (the relay's default is Q2)
-        export SOLOIFY_NAME=M1
-        ;;
-    q2)
-        if [ -z "${SOLOIFY_Q2POD:-}" ]; then
-            mode=manage
-            base=${SOLOIFY_MANAGE:-/tmp/q2-soloify}
-        fi
-        ;;
-    esac
-fi
+caps=$(cat "${SOLOIFY_ROOT:-}/tmp/q2-addon.caps" 2>/dev/null)
+for feature in source nowplaying; do
+    if ! printf '%s\n' "$caps" | grep -qw "$feature"; then
+        echo "Soloify requires Q2 Pod 2.0.2 or the M1 Plus 2.0.3-m1.1 cutover." >&2
+        exit 1
+    fi
+done
+base=${SOLOIFY_Q2POD:-/tmp/q2-soloify}
 if [ "${1:-}" != --loop ]; then
     # setsid keeps Q2 Pod's short-lived system() shell separate from the service.
     setsid /bin/sh ./run --loop >> ./spot.log 2>&1 < /dev/null &
@@ -52,7 +23,6 @@ if ! mkdir "$lock" 2>/dev/null; then
     rmdir "$lock" 2>/dev/null || exit 1
     mkdir "$lock" 2>/dev/null || exit 0
 fi
-printf '%s\n' "$$" > "$base"
 child=
 sleeper=
 cleanup() {
@@ -66,33 +36,15 @@ cleanup() {
     exit 0
 }
 trap cleanup TERM INT
-if [ "$mode" = manage ]; then
-    # The Soloify app's page. It ends itself after 2 min unused, or at the page's stop op (exit 0),
-    # and the loop with it; the firmware starts it again from its row or its open page.
-    backoff=5
-    while :; do
-        SOLOIFY_PARENT=$$ SOLOIFY_Q2POD=$base ./q2-soloify --manage &
-        child=$!
-        wait "$child"
-        status=$?
-        child=
-        [ "$status" -ne 0 ] || cleanup
-        sleep "$backoff" &
-        sleeper=$!
-        wait "$sleeper"
-        sleeper=
-        backoff=$((backoff * 2))
-        [ "$backoff" -le 60 ] || backoff=60
-    done
-fi
-bin=./q2-soloify
-[ -x "$bin" ] || bin=./librespot # step 3's temporary compatibility installation
+printf '%s\n' "$$" > "$base" || cleanup
 backoff=5
 while :; do
-    SOLOIFY_PARENT=$$ SOLOIFY_Q2POD=$base "$bin" -q &
+    SOLOIFY_CARD=1 SOLOIFY_PARENT=$$ SOLOIFY_Q2POD=$base ./q2-soloify -q &
     child=$!
     wait "$child"
+    status=$?
     child=
+    [ "$status" -ne 0 ] || cleanup
     sleep "$backoff" &
     sleeper=$!
     wait "$sleeper"

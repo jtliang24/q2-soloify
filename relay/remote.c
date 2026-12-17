@@ -96,6 +96,6 @@ int remote_setting(const char *remote, const char *name) {
     if (r <= 0) return 0;
     buf[r] = 0;
     for (; n < r && buf[n] >= '0' && buf[n] <= '9' && v < 100000; ++n) v = v * 10 + buf[n] - '0';
-    if (!n || (n < r && buf[n] != '\n')) return 0;
+    if (!n || (n < r && (n != r - 1 || buf[n] != '\n'))) return 0;
     return v;
 }

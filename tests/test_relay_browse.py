@@ -1,13 +1,14 @@
 """Exercise four real C relay slots, correlation, deadlines, and audio independence."""
 
 import asyncio
+import pytest
 import tempfile
 from pathlib import Path
 
 from relay_rig import Bridge, Relay, until
 from soloify import browse as protocol
 from soloify import wire
-from test_browse import request
+from test_browse import decode, request
 from test_contract import browse, controls, state
 from test_contract import contract as contract
 
@@ -120,3 +121,44 @@ async def test_actual_bridge_slow_browsing_keeps_audio_and_controls(tmp_path):
         finally:
             await relay.stop()
             await bridge.stop()
+
+
+@pytest.mark.parametrize("contract", ["card"], indirect=True)
+async def test_source_browser_maps_paged_tracks_and_hold_to_enqueue(contract):
+    _, peer, base = contract
+    listing = asyncio.create_task(browse(base, request("playlist", "spotify:playlist:A", "cursor")))
+    frame = (await requests(peer, 1))[0]
+    assert frame[4:] == request("playlist", "spotify:playlist:A", "cursor")
+    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response(
+        "7", cursor="next",
+        rows=[("track", "spotify:track:T", "Title", "Artist", "spotify:playlist:A", "4")],
+    ))
+    head, rows = decode(await listing)
+    assert head[3] == "next"
+    assert rows == [
+        ["action", "play", "Title", "Artist", "spotify:track:T|spotify:playlist:A|4", "enqueue"],
+    ]
+    enqueue = asyncio.create_task(browse(base, request(rows[0][5], rows[0][4])))
+    frame = (await requests(peer, 2))[1]
+    assert frame[4:] == request("enqueue", "spotify:track:T")
+    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response("7"))
+    assert decode(await enqueue)[0][1] == "ok"
+
+
+@pytest.mark.parametrize("contract", ["card"], indirect=True)
+async def test_source_play_reply_waits_for_audio_and_preserves_warning(contract):
+    _, peer, base = contract
+    play = asyncio.create_task(browse(base, request("play", "spotify:track:T|spotify:album:A|2")))
+    frame = (await requests(peer, 1))[0]
+    assert frame[4:] == request("play", "spotify:track:T", "spotify:album:A", "2")
+    await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response("7"))
+    await asyncio.sleep(0.1)
+    assert not play.done()
+    await peer.packets(40)
+    assert decode(await asyncio.wait_for(play, 3))[0][1:3] == ["ok", "nowplaying"]
+
+    for status, message in (("ok", "Playback ends at this page"), ("error", "Unavailable")):
+        play = asyncio.create_task(browse(base, request("play", "spotify:track:T")))
+        frame = (await requests(peer, len([k for k, _ in peer.frames if k == wire.BROWSE_REQUEST]) + 1))[-1]
+        await peer.send(wire.BROWSE_RESPONSE, frame[:4] + protocol.response("7", status, message))
+        assert decode(await play)[0][1:3] == [status, message]

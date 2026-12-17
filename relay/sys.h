@@ -143,6 +143,7 @@ int socket(int, int, int), connect(int, const struct sockaddr *, socklen_t), bin
 int getpgid(int);
 int getpid(void), unlink(const char *), rename(const char *, const char *);
 int getppid(void), prctl(int, ...), flock(int, int);
+int access(const char *, int);
 int fsync(int), mkdir(const char *, unsigned);
 DIR *opendir(const char *);
 struct dirent *readdir(DIR *);

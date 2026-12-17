@@ -19,8 +19,8 @@ SOURCES = [
     "ogg",
     "sink",
     "q2pod",
-    "manage",
-    "swap",
+    "card",
+    "migration",
     "pair",
 ]
 WARN = ["-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter"]

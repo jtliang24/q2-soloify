@@ -81,6 +81,8 @@ async def contract(tmp_path, request):
         port = peer.listener.sockets[0].getsockname()[1]
         line = f"127.0.0.1 {port} {peer.identity.token} sha256={peer.identity.pin}"
         env = {"SOLOIFY_Q2POD": str(base), "SOLOIFY_ASOUND": str(tmp_path / "asound")}
+        if getattr(request, "param", None) == "card":
+            env["SOLOIFY_CARD"] = "1"
         if getattr(request, "param", None) == "record":
             env["SOLOIFY_DECODE"] = f"cat >> {tmp_path / 'paused.ogg'}"
             env["SOLOIFY_SINK"] = "cat >/dev/null"  # closes on drain EOF even without PCM

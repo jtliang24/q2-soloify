@@ -929,7 +929,7 @@ class Wizard:
                 break
             time.sleep(1)
         print(
-            "On the device, open Library → Apps → Soloify → Pair with server, then type the "
+            "On the device, open Streaming → Soloify → Account, then type the "
             "code it shows here."
         )
         if sys.platform == "win32":
