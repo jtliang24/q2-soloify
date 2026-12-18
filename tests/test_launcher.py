@@ -131,7 +131,19 @@ async def test_card_configuration_preserves_legacy_delay_and_stops(tmp_path):
             await launch(tmp_path, env)
             await until(lambda: Path(f"{base}.browse.sock").exists())
             _, rows = await ask("menu")
-            assert [row[2] for row in rows[:2]] == ["Account", "Configuration"]
+            assert [row[:3] for row in rows] == [
+                ["nowplaying", "", "Now Playing"],
+                ["list", "playlists", "Playlists"],
+                ["list", "liked", "Liked Songs"],
+                ["list", "albums", "Saved Albums"],
+                ["list", "artists", "Followed Artists"],
+                ["search", "", "Search"],
+                ["list", "queue", "Queue"],
+                ["list", "settings", "Playback Settings"],
+                ["action", "stop", "Stop Soloify"],
+                ["list", "account", "Account"],
+                ["list", "configuration", "Configuration"],
+            ]
             _, rows = await ask("delay")
             assert rows[-1][2:4] == ["8 s", "Selected"]
             head, _ = await ask("setdelay", "8000")

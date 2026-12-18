@@ -25,8 +25,6 @@ int card_request(const char *id, const char *op, const char *args, char *out, in
     const char *file = delay ? ".delay" : ".quality";
     if (!strcmp(op, "menu"))
         return snprintf(out, cap, HEADER "%s\tok\t\t\n"
-                        ROW("list", "account", "Account")
-                        ROW("list", "configuration", "Configuration")
                         ROW("nowplaying", "", "Now Playing")
                         ROW("list", "playlists", "Playlists")
                         ROW("list", "liked", "Liked Songs")
@@ -35,7 +33,9 @@ int card_request(const char *id, const char *op, const char *args, char *out, in
                         ROW("search", "", "Search")
                         ROW("list", "queue", "Queue")
                         ROW("list", "settings", "Playback Settings")
-                        ROW("action", "stop", "Stop Soloify"), id);
+                        ROW("action", "stop", "Stop Soloify")
+                        ROW("list", "account", "Account")
+                        ROW("list", "configuration", "Configuration"), id);
     if (!strcmp(op, "search")) {
         int n = snprintf(out, cap, HEADER "%s\tok\t\t\n"
                          "list\tsearchtracks\tTracks\t\t%s\t\n"
