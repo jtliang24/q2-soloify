@@ -5,7 +5,7 @@ Status: plan, approved 2026-10-26. Step 0 (server spikes) is done (2026-10-27, [
 ## Next update — standalone Soloify on Q2 and M1 Plus
 
 This design supersedes sections 5 and 9 and the original companion firmware proposal.
-The minimum companion version for the new ZIP is Q2 Pod 2.0.3-m1.1 for the M1 Plus.
+The minimum companion version for the new ZIP is Q2 Pod 2.0.5-m1.1 for the M1 Plus.
 
 ### Firmware sync and M1 Plus cutover
 

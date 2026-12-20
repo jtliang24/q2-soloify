@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 caps=$(cat "${SOLOIFY_ROOT:-}/tmp/q2-addon.caps" 2>/dev/null)
 for feature in source nowplaying; do
     if ! printf '%s\n' "$caps" | grep -qw "$feature"; then
-        echo "Soloify requires Q2 Pod 2.0.2 or the M1 Plus 2.0.3-m1.1 cutover." >&2
+        echo "Soloify requires Q2 Pod 2.0.2 or the M1 Plus 2.0.5-m1.1 cutover." >&2
         exit 1
     fi
 done

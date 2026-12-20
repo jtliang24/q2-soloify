@@ -3,7 +3,7 @@
 | Device | Minimum firmware for the shared card app |
 | --- | --- |
 | Shanling Q2 | Q2 Pod 2.0.2 |
-| Shanling M1 Plus | Q2 Pod 2.0.3-m1.1 |
+| Shanling M1 Plus | Q2 Pod 2.0.5-m1.1 |
 
 Both devices use the same `.soloify` ZIP. Soloify appears under **Streaming** and
 runs alongside standalone Spotify (`.librespot`). Set up the [bridge](setup.md)

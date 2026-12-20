@@ -1,7 +1,7 @@
 # Soloify card files
 
 Install the matching ZIP at the card's root on a Q2 with Q2 Pod 2.0.2 or
-later, or an M1 Plus with Q2 Pod 2.0.3-m1.1 or later. Use
+later, or an M1 Plus with Q2 Pod 2.0.5-m1.1 or later. Use
 [guided setup](../README.md#guided-setup) to pair by code or export a
 private `remote` file. See the [device guide](../docs/device.md) for
 installation, migration and rollback.

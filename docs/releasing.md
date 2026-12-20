@@ -36,7 +36,7 @@ by GitHub are separate from release assets.
 
 ### Card ZIP contract (upstream Q2 Pod's App Store)
 
-Q2 Pod 2.0.2 or later on a Q2 and 2.0.3-m1.1 or later on an M1 Plus install Soloify from a `.q2/custom-sources.list`
+Q2 Pod 2.0.2 or later on a Q2 and 2.0.5-m1.1 or later on an M1 Plus install Soloify from a `.q2/custom-sources.list`
 line, `jtliang24/q2-soloify Soloify`. Its App Store takes the **first asset ending in
 `.zip`** of the latest release and unpacks only entries under `.soloify/`. So:
 

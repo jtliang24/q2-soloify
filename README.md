@@ -58,7 +58,7 @@ firmware):
 | Device / firmware | How to install |
 | --- | --- |
 Install the same card ZIP on a **Q2 with Q2 Pod 2.0.2 or later** or an **M1 Plus with
-Q2 Pod 2.0.3-m1.1 or later**. Follow the device guide for the [prerelease ZIP, App Store
+Q2 Pod 2.0.5-m1.1 or later**. Follow the device guide for the [prerelease ZIP, App Store
 catalogue, migration and legacy rollback](docs/device.md).
 
 See [docs/device.md](docs/device.md) for full instructions and [card/README.md](card/README.md)
