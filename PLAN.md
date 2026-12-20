@@ -7,6 +7,11 @@ Status: plan, approved 2026-10-26. Step 0 (server spikes) is done (2026-10-27, [
 This design supersedes sections 5 and 9 and the original companion firmware proposal.
 The minimum companion version for the new ZIP is Q2 Pod 2.0.5-m1.1 for the M1 Plus.
 
+Released 2026-12-20 as Soloify `v0.0.3`, now Latest, with Q2 Pod 2.0.5-m1.1 as the companion firmware.
+`staging` was synced through upstream 2.0.5 (`0d1c7bc`) instead of stopping at 2.0.3. Its Q2 `update.tar`
+is byte-identical to 2.0.5's build (`test/q2compare.py`). The App Store device pass on both players
+was done by hand. The host walkthroughs in [docs/releasing.md](docs/releasing.md) are still pending.
+
 ### Firmware sync and M1 Plus cutover
 
 - Sync `staging` through `2.0.1 → 2.0.2 → 2.0.3`. Fetch the release tags during implementation and pin the final comparison to `b9e311f17ef8a429c8ce227b22fa717c57f9244e`. The local `upstream/main` points to the earlier version-bump commit. Keep the upstream merges, M1 Plus adaptations, and sync records in separate commits. Verify a byte-identical Q2 `update.tar` at each step. [Q2 Pod 2.0.3 release](https://github.com/DiamondBond/q2-pod/releases/tag/2.0.3)

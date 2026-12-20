@@ -60,7 +60,9 @@ reaches the App Store (`releases/latest` skips the others).
 - Walkthrough releases stay prereleases, so Q2s that already installed Soloify keep the
   previous Latest and new installs get it too.
 - A release becomes Latest only after the App Store device pass (install, pair, update and remove) has passed on both players and the companion firmware is available. An unchanged prerelease can be promoted without rebuilding.
-- Keep `v0.0.2` tagged for the legacy firmware. Stage `v0.0.3` as a prerelease.
+- Current state: `v0.0.3`, the shared card app, was published as a prerelease and promoted to
+  Latest without rebuilding on 2026-12-20, after Q2 Pod 2.0.5-m1.1 was published and the App Store
+  device pass passed on both players. Keep `v0.0.2` tagged for the legacy firmware.
 
 ### Public container access
 
@@ -76,7 +78,7 @@ The workflow's pull uses an empty Docker credential directory so maintainer logi
 cannot hide private-package failures. Check from a tester machine without logging in:
 
 ```sh
-docker pull ghcr.io/jtliang24/q2-soloify:0.0.2
+docker pull ghcr.io/jtliang24/q2-soloify:0.0.3
 ```
 
 See [GitHub's package visibility instructions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
