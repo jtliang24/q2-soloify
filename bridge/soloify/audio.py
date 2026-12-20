@@ -560,7 +560,9 @@ class Session:
         changed = self.intent_changed
         self.generation += 1
         # Only a relay that asked for a quality gets one; the factory's default otherwise
-        self.encoder = self.encoder_factory(self.bitrate) if self.bitrate else self.encoder_factory()
+        self.encoder = (
+            self.encoder_factory(self.bitrate) if self.bitrate else self.encoder_factory()
+        )
         capture = self.capture = Capture(self.encoder, self.generation)
         await self.encoder.start()
         log.info("audio on gen=%d inflight=%d", self.generation, self.inflight_ms())

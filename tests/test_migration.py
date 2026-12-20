@@ -1,4 +1,5 @@
 """The shared relay imports old Soloify settings without altering either installation."""
+
 import asyncio
 import os
 import tempfile
@@ -9,7 +10,9 @@ from relay_rig import relay_binary, until
 
 async def start(folder, base):
     return await asyncio.create_subprocess_exec(
-        str(relay_binary()), "-q", cwd=folder,
+        str(relay_binary()),
+        "-q",
+        cwd=folder,
         env={**os.environ, "SOLOIFY_CARD": "1", "SOLOIFY_Q2POD": str(base)},
     )
 
